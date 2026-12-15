@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Malaysian Schools Directory</title>
+<style>
+  :root {
+    --bg: #fafafa; --surface: #fff; --border: #e4e4e7; --border-soft: #f0f0f2;
+    --text: #18181b; --text-2: #52525b; --muted: #71717a;
+    --accent: #1d4ed8; --accent-soft: rgba(29,78,216,.06); --accent-bg: rgba(29,78,216,.04);
+    --hover: rgba(0,0,0,.025); --error: #b91c1c; --error-bg: #fef2f2;
+    --radius: 6px; --shadow: 0 8px 30px rgba(0,0,0,.12);
+    --font: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--bg); color: var(--text); font: 13px/1.45 var(--font); -webkit-font-smoothing: antialiased; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+
+  .app { display: grid; grid-template-rows: auto auto 1fr; height: 100vh; height: 100dvh; }
+
+  /* Header */
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 14px 20px; background: var(--surface); border-bottom: 1px solid var(--border); }
+  .brand h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+  .brand p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+  .search { flex: 1 1 280px; position: relative; max-width: 520px; margin-left: auto; }
+  .search svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+  .search input { width: 100%; height: 36px; padding: 0 32px 0 32px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
+  .search input:focus { background: var(--surface); border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
+  .search .clear { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; border: 0; background: none; color: var(--muted); border-radius: 4px; display: none; }
+  .search.has-value .clear { display: block; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); font-weight: 500; white-space: nowrap; }
+  .btn:hover { background: var(--bg); }
+  a.btn { color: var(--text); text-decoration: none; }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn-primary:hover { background: #1e40af; }
+
+  /* Category tabs */
+  .tabs { display: flex; gap: 2px; padding: 0 20px; background: var(--surface); border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--text-2); font-weight: 500; white-space: nowrap; }
+  .tab:hover { color: var(--text); }
+  .tab[aria-selected="true"] { color: var(--accent); }
+  .tab[aria-selected="true"]::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2px; background: var(--accent); border-radius: 2px; }
+  .tab .count { font-size: 11px; color: var(--muted); background: var(--bg); border: 1px solid var(--border-soft); padding: 0 6px; border-radius: 10px; }
+  .tab .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+
+  /* Body */
+  .body { display: grid; grid-template-columns: 280px 1fr; min-height: 0; }
+  aside { border-right: 1px solid var(--border); background: var(--surface); display: flex; flex-direction: column; min-height: 0; }
+  .facet-head { padding: 12px 14px 8px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid var(--border-soft); }
+  .facet-head .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  .facet-head input, .facet-head select { height: 32px; padding: 0 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); width: 100%; }
+  .facet-list { list-style: none; margin: 0; padding: 4px 6px 12px; overflow-y: auto; flex: 1; }
+  .facet-list button { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 6px 10px; border: 0; border-left: 2px solid transparent; background: none; border-radius: 4px; text-align: left; }
+  .facet-list button:hover { background: var(--hover); }
+  .facet-list button[aria-pressed="true"] { background: var(--accent-bg); border-left-color: var(--accent); color: var(--accent); font-weight: 500; border-radius: 0 4px 4px 0; }
+  .facet-list .n { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .facet-list .bar { grid-column: 1 / -1; height: 2px; background: var(--border-soft); border-radius: 2px; overflow: hidden; }
+  .facet-list .bar i { display: block; height: 100%; background: #93c5fd; }
+  .facet-list .zero { opacity: .45; }
+  .facet-empty { padding: 16px 14px; color: var(--muted); }
+  .facet-toggle { display: none; }
+
+  main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 20px; border-bottom: 1px solid var(--border); background: var(--bg); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; align-items: center; min-height: 28px; }
+  .chip { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 4px 0 10px; border: 1px solid #bfdbfe; background: #eff6ff; color: #1e3a8a; border-radius: 14px; font-size: 12px; }
+  .chip b { font-weight: 600; color: #3b5bb5; }
+  .chip button { width: 22px; height: 22px; border: 0; background: none; border-radius: 50%; color: inherit; line-height: 1; }
+  .chip button:hover { background: #dbeafe; }
+  .linkbtn { border: 0; background: none; color: var(--accent); padding: 4px; font-size: 12px; }
+  .hint { color: var(--muted); font-size: 12px; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 2px; }
+  .seg button { height: 30px; padding: 0 12px; border: 0; background: none; border-radius: 4px; color: var(--text-2); font-weight: 500; }
+  .seg button[aria-pressed="true"] { background: var(--bg); color: var(--text); box-shadow: inset 0 0 0 1px var(--border); }
+
+  .stats { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 1px; background: var(--border); border-bottom: 1px solid var(--border); }
+  .stat { background: var(--surface); padding: 10px 20px; }
+  .stat .v { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+
+  .scroll { flex: 1; overflow: auto; background: var(--surface); position: relative; }
+  table { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 980px; }
+  th, td { padding: 0 12px; height: 36px; text-align: left; border-bottom: 1px solid var(--border-soft); white-space: nowrap; }
+  thead th { position: sticky; top: 0; z-index: 2; background: var(--bg); height: 34px; border-bottom: 1px solid var(--border); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  thead th button { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 0; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; min-height: 34px; }
+  thead th button:hover { color: var(--text); }
+  .arrow { display: inline-block; width: 10px; opacity: 0; transition: transform .18s ease, opacity .18s ease; }
+  th[aria-sort="ascending"] .arrow { opacity: 1; transform: rotate(0deg); }
+  th[aria-sort="descending"] .arrow { opacity: 1; transform: rotate(180deg); }
+  th[aria-sort] { color: var(--text); }
+  th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  th.num button { flex-direction: row-reverse; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover td { background: #f6f6f7; }
+  tbody tr.sel td { background: #f3f6fd; }
+  tbody tr.sel td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
+  td.name { font-weight: 500; max-width: 340px; overflow: hidden; text-overflow: ellipsis; }
+  td.code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--text-2); }
+  .sticky { position: sticky; left: 0; z-index: 1; background: var(--surface); }
+  thead .sticky { z-index: 3; background: var(--bg); }
+  .tag { display: inline-block; padding: 1px 7px; border-radius: 4px; font-size: 11px; font-weight: 500; background: #f4f4f5; color: #3f3f46; }
+  .tag.Rendah { background: #ecfdf5; color: #047857; }
+  .tag.Menengah { background: #eff6ff; color: #1d4ed8; }
+  tfoot td { position: sticky; bottom: 0; background: var(--bg); border-top: 1px solid var(--border); font-weight: 600; z-index: 2; }
+  tfoot td.sticky { z-index: 3; background: var(--bg); }
+
+  .pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; padding: 8px 20px; border-top: 1px solid var(--border); background: var(--bg); color: var(--text-2); }
+  .pager select { height: 32px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 0 6px; }
+  .pager .nav { display: inline-flex; gap: 4px; }
+  .pager .nav button { width: 36px; height: 32px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+  .pager .nav button:disabled { opacity: .4; cursor: default; }
+
+  /* Skeleton / empty / error */
+  .sk { height: 10px; border-radius: 4px; background: linear-gradient(90deg, #f0f0f2 25%, #e7e7ea 37%, #f0f0f2 63%); background-size: 400% 100%; animation: sh 1.4s ease infinite; }
+  @keyframes sh { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
+  .state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 64px 24px; text-align: center; color: var(--text-2); }
+  .state h2 { margin: 0; font-size: 15px; color: var(--text); }
+  .state p { margin: 0; max-width: 460px; }
+  .state.error h2 { color: var(--error); }
+  .state code { background: var(--bg); border: 1px solid var(--border); padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+
+  /* Summary view */
+  .summary table { min-width: 640px; }
+  .summary td.name { cursor: pointer; color: var(--accent); }
+
+  /* Detail drawer */
+  .scrim { position: fixed; inset: 0; background: rgba(0,0,0,.25); opacity: 0; pointer-events: none; transition: opacity .15s; z-index: 20; }
+  .scrim.open { opacity: 1; pointer-events: auto; }
+  .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 100vw); background: var(--surface); box-shadow: var(--shadow); transform: translateX(100%); transition: transform .2s ease; z-index: 21; display: flex; flex-direction: column; }
+  .drawer.open { transform: none; }
+  .drawer header { align-items: flex-start; flex-wrap: nowrap; }
+  .drawer h2 { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.35; }
+  .drawer .sub { margin-top: 4px; color: var(--muted); font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+  .drawer .x { margin-left: auto; width: 36px; height: 36px; flex: none; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); font-size: 18px; line-height: 1; }
+  .drawer .content { overflow-y: auto; padding: 16px 20px 24px; }
+  .drawer dl { display: grid; grid-template-columns: 110px 1fr; gap: 10px 12px; margin: 0; }
+  .drawer dt { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding-top: 2px; }
+  .drawer dd { margin: 0; word-break: break-word; }
+  .drawer dd a { color: var(--accent); }
+  .drawer .kpis { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 18px; }
+  .drawer .kpi { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px; }
+  .drawer .kpi .v { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .drawer .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+  .filterlink { border: 0; background: none; padding: 0; color: var(--accent); text-align: left; }
+  .filterlink:hover { text-decoration: underline; }
+  .btn-danger { color: var(--error); }
+  .btn-danger:hover { background: var(--error-bg); border-color: #fecaca; }
+  .btn .badge-n { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #f59e0b; color: #fff; font-size: 11px; line-height: 18px; text-align: center; }
+  .badge { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 4px; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; vertical-align: 1px; }
+  .badge.added { background: #dcfce7; color: #166534; }
+  .badge.edited { background: #fef3c7; color: #92400e; }
+  .badge.deleted { background: #fee2e2; color: #991b1b; }
+  .note { padding: 10px 12px; border-radius: var(--radius); background: #fffbeb; border: 1px solid #fde68a; color: #78350f; margin-bottom: 16px; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 12px; }
+  .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .field.wide { grid-column: 1 / -1; }
+  .field label { font-size: 12px; font-weight: 500; color: var(--text-2); }
+  .field label .req { color: var(--error); margin-left: 2px; }
+  .field input { height: 38px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); width: 100%; }
+  .field input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .field input[readonly] { background: var(--bg); color: var(--muted); }
+  .field input[aria-invalid="true"] { border-color: var(--error); }
+  .field .err { color: var(--error); font-size: 12px; min-height: 0; }
+  .field .err:empty { display: none; }
+  .field .help { color: var(--muted); font-size: 11px; }
+  .form-actions { position: sticky; bottom: -24px; display: flex; gap: 8px; justify-content: flex-end; padding: 14px 0 0; margin-top: 18px; border-top: 1px solid var(--border); background: var(--surface); }
+  .form-summary { padding: 10px 12px; border-radius: var(--radius); background: var(--error-bg); border: 1px solid #fecaca; color: var(--error); margin-bottom: 14px; }
+  .change-list { list-style: none; margin: 12px 0 0; padding: 0; border-top: 1px solid var(--border-soft); }
+  .change-list li { display: flex; align-items: center; gap: 8px; min-height: 44px; border-bottom: 1px solid var(--border-soft); }
+  .change-list li > :first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .toast { position: fixed; left: 50%; bottom: 20px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none; display: flex; align-items: center; gap: 14px; max-width: calc(100vw - 32px); padding: 10px 10px 10px 16px; border-radius: 8px; background: #18181b; color: #fafafa; box-shadow: var(--shadow); transition: opacity .15s, transform .15s; z-index: 40; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+  .toast.error { background: #7f1d1d; }
+  .toast button { height: 32px; padding: 0 10px; border: 0; border-radius: 4px; background: rgba(255,255,255,.12); color: #fff; font-weight: 600; }
+  @media (max-width: 520px) { .form-grid { grid-template-columns: 1fr; } .btn .lbl { display: none; } }
+
+  @media (max-width: 860px) {
+    header { padding: 12px 14px; }
+    .search { order: 3; flex-basis: 100%; max-width: none; margin: 0; }
+    .tabs { padding: 0 8px; }
+    .body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+    aside { border-right: 0; border-bottom: 1px solid var(--border); max-height: 46vh; }
+    aside.collapsed .facet-body { display: none; }
+    .facet-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 0 14px; border: 0; background: none; font-weight: 500; }
+    .facet-toggle .chev { flex: none; transition: transform .15s; }
+    aside:not(.collapsed) .facet-toggle .chev { transform: rotate(180deg); }
+    .facet-body { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+    .toolbar, .pager { padding-left: 14px; padding-right: 14px; }
+    .stats { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .stat { padding: 8px 14px; }
+    .stat .v { font-size: 16px; }
+    .pager .nav button { width: 44px; height: 44px; }
+    td.name { max-width: 200px; }
+  }
+  @media (min-width: 861px) { .facet-body { display: flex; flex-direction: column; min-height: 0; flex: 1; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <h1>Malaysian Schools Directory</h1>
+      <p id="subtitle">Loading records…</p>
+    </div>
+    <div class="search" id="searchWrap">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <label for="q" class="sr-only">Search schools</label>
+      <input id="q" type="search" placeholder="Search name, code, town, postcode, email…" autocomplete="off">
+      <button class="clear" id="qClear" type="button" aria-label="Clear search">×</button>
+    </div>
+    <button class="btn" id="changesBtn" type="button" hidden aria-label="Local changes">
+      <span class="lbl">Changes</span> <span class="badge-n" id="changesN">0</span>
+    </button>
+    <button class="btn" id="exportBtn" type="button" disabled>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v3h16v-3"/></svg>
+      <span class="lbl">Export CSV</span>
+    </button>
+    <button class="btn btn-primary" id="addBtn" type="button" disabled>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      <span class="lbl">Add school</span>
+    </button>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Browse by category" id="tabs"></nav>
+
+  <div class="body">
+    <aside id="aside">
+      <button class="facet-toggle" id="facetToggle" type="button" aria-expanded="true" aria-controls="facetBody">
+        <span id="facetToggleLabel">Filter</span>
+        <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <div class="facet-body" id="facetBody">
+        <div class="facet-head">
+          <div class="row">
+            <span class="label" id="facetTitle">State</span>
+            <button class="linkbtn" id="facetClear" type="button" hidden>Clear</button>
+          </div>
+          <label for="facetQ" class="sr-only">Find a value in this category</label>
+          <input id="facetQ" type="search" placeholder="Find…" autocomplete="off">
+          <div class="row">
+            <label for="facetSort" class="hint">Sort</label>
+            <select id="facetSort" style="width:auto">
+              <option value="count">Most schools</option>
+              <option value="name">A–Z</option>
+            </select>
+          </div>
+        </div>
+        <ul class="facet-list" id="facetList" aria-labelledby="facetTitle"></ul>
+      </div>
+    </aside>
+
+    <main>
+      <div class="toolbar">
+        <div class="chips" id="chips" aria-live="polite"></div>
+        <div class="seg" role="group" aria-label="View">
+          <button type="button" id="viewTable" aria-pressed="true">Schools</button>
+          <button type="button" id="viewSummary" aria-pressed="false">Summary</button>
+        </div>
+      </div>
+      <div class="stats" id="stats" aria-live="polite">
+        <div class="stat"><div class="label">Schools</div><div class="v" id="sSchools">–</div></div>
+        <div class="stat"><div class="label">Pupils</div><div class="v" id="sPupils">–</div></div>
+        <div class="stat"><div class="label">Teachers</div><div class="v" id="sTeachers">–</div></div>
+        <div class="stat"><div class="label">Pupils / teacher</div><div class="v" id="sRatio">–</div></div>
+      </div>
+      <div class="scroll" id="scroll" tabindex="-1"></div>
+      <div class="pager" id="pager" hidden>
+        <label class="hint" for="pageSize">Rows</label>
+        <select id="pageSize"><option>25</option><option selected>50</option><option>100</option><option>250</option></select>
+        <span id="range" aria-live="polite"></span>
+        <span class="nav">
+          <button type="button" id="prev" aria-label="Previous page">‹</button>
+          <button type="button" id="next" aria-label="Next page">›</button>
+        </span>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<section class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dTitle" hidden>
+  <header>
+    <div><h2 id="dTitle"></h2><div class="sub" id="dCode"></div></div>
+    <button class="x" id="dClose" type="button" aria-label="Close details">×</button>
+  </header>
+  <div class="content" id="dBody"></div>
+</section>
+
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button type="button" id="toastAct" hidden></button></div>
+
+<script src="data/schools.js"></script>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var nf = new Intl.NumberFormat("en-MY");
+  var fmt = function (n) { return n == null || n === "" ? "–" : nf.format(n); };
+  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+
+  var CATS = [
+    { key: "negeri", label: "State" },
+    { key: "jenis", label: "Type" },
+    { key: "peringkat", label: "Level" },
+    { key: "ppd", label: "PPD" },
+    { key: "bandar", label: "Town" }
+  ];
+  var TYPE_NAMES = {
+    "SK": "Sekolah Kebangsaan", "SJKC": "SJK (Cina)", "SJKT": "SJK (Tamil)", "SMK": "Sekolah Menengah Kebangsaan",
+    "SMKA": "SMK Agama", "SBP": "Sekolah Berasrama Penuh", "KV": "Kolej Vokasional", "SMT": "Sekolah Menengah Teknik",
+    "SR SABK": "Sek. Rendah Agama Bantuan Kerajaan", "SM SABK": "Sek. Menengah Agama Bantuan Kerajaan",
+    "K9": "Sekolah Model K9", "KT6": "Kolej Tingkatan 6", "SBJK": "Sek. Bimbingan Jalinan Kasih",
+    "SK KHAS": "SK Pendidikan Khas", "SM KHAS": "SM Pendidikan Khas", "MODEL KHAS": "Sekolah Model Khas",
+    "SENI": "Sekolah Seni", "SUKAN": "Sekolah Sukan"
+  };
+  var COLS = [
+    { key: "nama", label: "School", cls: "name sticky" },
+    { key: "kod", label: "Code", cls: "code" },
+    { key: "jenis", label: "Type" },
+    { key: "peringkat", label: "Level" },
+    { key: "negeri", label: "State" },
+    { key: "ppd", label: "PPD" },
+    { key: "bandar", label: "Town" },
+    { key: "bil_murid", label: "Pupils", cls: "num" },
+    { key: "bil_guru", label: "Teachers", cls: "num" }
+  ];
+
+  var S = { all: [], rows: [], filters: {}, q: "", cat: "negeri", sort: { key: "nama", dir: 1 },
+            page: 0, size: 50, view: "table", selected: null, facetQ: "", facetSort: "count",
+            base: [], baseBy: {}, byKod: {}, edits: null, onlyChanged: false, mode: null, dirty: false };
+
+  /* ---------- Loading state ---------- */
+  function skeleton() {
+    var h = '<table aria-busy="true"><thead><tr>' + COLS.map(function (c) { return '<th class="' + (c.cls || "") + '">' + c.label + "</th>"; }).join("") + "</tr></thead><tbody>";
+    for (var i = 0; i < 14; i++) {
+      h += "<tr>" + COLS.map(function (c, j) { return '<td class="' + (c.cls || "") + '"><div class="sk" style="width:' + (j === 0 ? 70 + (i * 7) % 25 : 40 + (i * 13 + j * 7) % 45) + '%"></div></td>'; }).join("") + "</tr>";
+    }
+    $("scroll").innerHTML = h + '</tbody></table><span class="sr-only">Loading schools</span>';
+  }
+
+  /* ---------- Error state ---------- */
+  function showError(msg) {
+    $("subtitle").textContent = "Data not loaded";
+    $("scroll").innerHTML = '<div class="state error" role="alert"><h2>The school data could not be loaded</h2>' +
+      "<p>" + esc(msg) + "</p><p>Keep <code>index.html</code> in the same folder as the <code>data</code> folder (with <code>data/schools.js</code> inside it), then reload.</p>" +
+      '<button class="btn btn-primary" type="button" onclick="location.reload()">Reload page</button></div>';
+  }
+
+  function init() {
+    if (!window.SCHOOL_ROWS || !window.SCHOOL_FIELDS) { showError("data/schools.js is missing or could not be read."); return; }
+    var F = window.SCHOOL_FIELDS;
+    S.base = window.SCHOOL_ROWS.map(function (r) {
+      var o = {}; for (var i = 0; i < F.length; i++) o[F[i]] = r[i];
+      S.baseBy[o.kod] = o;
+      return o;
+    });
+    S.edits = loadEdits();
+    // A data file saved from this page already holds these changes: start clean.
+    if (window.SCHOOL_DATA_STAMP && S.edits.savedStamp === window.SCHOOL_DATA_STAMP && !S.edits.changedSinceSave) { S.edits = emptyEdits(); saveEdits(); }
+    rebuild();
+    readHash();
+    $("subtitle").textContent = nf.format(S.all.length) + " schools · data from ekoko.my (KPM) · works offline";
+    $("exportBtn").disabled = false;
+    $("addBtn").disabled = false;
+    bind();
+    render();
+  }
+
+  /* ---------- URL state (so a filtered view can be bookmarked) ---------- */
+  function readHash() {
+    var p = new URLSearchParams(location.hash.slice(1));
+    CATS.forEach(function (c) { if (p.get(c.key)) S.filters[c.key] = p.get(c.key); });
+    if (p.get("q")) S.q = p.get("q");
+    if (p.get("cat") && CATS.some(function (c) { return c.key === p.get("cat"); })) S.cat = p.get("cat");
+    if (p.get("view") === "summary") S.view = "summary";
+    $("q").value = S.q;
+  }
+  function writeHash() {
+    var p = new URLSearchParams();
+    if (S.cat !== "negeri") p.set("cat", S.cat);
+    CATS.forEach(function (c) { if (S.filters[c.key] != null) p.set(c.key, S.filters[c.key]); });
+    if (S.q) p.set("q", S.q);
+    if (S.view === "summary") p.set("view", "summary");
+    var h = p.toString();
+    history.replaceState(null, "", h ? "#" + h : location.pathname + location.search);
+  }
+
+  /* ---------- Filtering ---------- */
+  function matches(r, skip) {
+    if (S.onlyChanged && !r._st) return false;
+    for (var k in S.filters) { if (k !== skip && S.filters[k] != null && r[k] !== S.filters[k]) return false; }
+    if (S.q) { var t = S.q.toLowerCase().split(/\s+/); for (var i = 0; i < t.length; i++) if (t[i] && r._s.indexOf(t[i]) < 0) return false; }
+    return true;
+  }
+  function applyFilters() {
+    S.rows = S.all.filter(function (r) { return matches(r); });
+    var k = S.sort.key, d = S.sort.dir;
+    S.rows.sort(function (a, b) {
+      var x = a[k], y = b[k];
+      if (x == null || x === "") return 1; if (y == null || y === "") return -1;
+      return (typeof x === "number" ? x - y : String(x).localeCompare(String(y))) * d;
+    });
+  }
+  function totals(rows) {
+    var p = 0, t = 0;
+    rows.forEach(function (r) { p += r.bil_murid || 0; t += r.bil_guru || 0; });
+    return { n: rows.length, p: p, t: t };
+  }
+
+  /* ---------- Render ---------- */
+  function render() {
+    applyFilters();
+    writeHash();
+    renderTabs(); renderFacet(); renderChips(); renderStats(); renderChangesBtn();
+    if (S.view === "table") renderTable(); else renderSummary();
+    $("viewTable").setAttribute("aria-pressed", S.view === "table");
+    $("viewSummary").setAttribute("aria-pressed", S.view === "summary");
+    $("searchWrap").classList.toggle("has-value", !!S.q);
+  }
+
+  function renderTabs() {
+    $("tabs").innerHTML = CATS.map(function (c) {
+      var n = {}; S.all.forEach(function (r) { n[r[c.key]] = 1; });
+      var sel = c.key === S.cat;
+      return '<button class="tab" role="tab" type="button" data-cat="' + c.key + '" aria-selected="' + sel + '" tabindex="' + (sel ? 0 : -1) + '">' +
+        c.label + ' <span class="count">' + nf.format(Object.keys(n).length) + "</span>" + (S.filters[c.key] != null ? '<span class="dot" title="Filter active"></span>' : "") + "</button>";
+    }).join("");
+  }
+
+  function renderFacet() {
+    var cat = CATS.filter(function (c) { return c.key === S.cat; })[0];
+    $("facetTitle").textContent = cat.label;
+    $("facetClear").hidden = S.filters[S.cat] == null;
+    $("facetToggleLabel").textContent = "Filter by " + cat.label.toLowerCase() + (S.filters[S.cat] != null ? ": " + S.filters[S.cat] : "");
+    // Counts reflect every other active filter, so the numbers always add up to what you'd get.
+    var counts = {}, all = {};
+    S.all.forEach(function (r) { var v = r[S.cat] || "(blank)"; all[v] = 1; if (matches(r, S.cat)) counts[v] = (counts[v] || 0) + 1; });
+    var vals = Object.keys(all);
+    var fq = S.facetQ.toLowerCase();
+    if (fq) vals = vals.filter(function (v) { return v.toLowerCase().indexOf(fq) >= 0 || (S.cat === "jenis" && (TYPE_NAMES[v] || "").toLowerCase().indexOf(fq) >= 0); });
+    vals.sort(S.facetSort === "name" ? function (a, b) { return a.localeCompare(b); } : function (a, b) { return (counts[b] || 0) - (counts[a] || 0) || a.localeCompare(b); });
+    var max = 0; vals.forEach(function (v) { max = Math.max(max, counts[v] || 0); });
+    if (!vals.length) { $("facetList").innerHTML = '<li class="facet-empty">No ' + cat.label.toLowerCase() + ' matches “' + esc(S.facetQ) + '”.</li>'; return; }
+    $("facetList").innerHTML = vals.map(function (v) {
+      var n = counts[v] || 0, on = S.filters[S.cat] === v;
+      var title = S.cat === "jenis" && TYPE_NAMES[v] ? ' title="' + esc(TYPE_NAMES[v]) + '"' : "";
+      return '<li><button type="button" data-val="' + esc(v) + '" aria-pressed="' + on + '"' + title + (n ? "" : ' class="zero"') + ">" +
+        "<span>" + esc(v) + (S.cat === "jenis" && TYPE_NAMES[v] ? ' <span class="hint">' + esc(TYPE_NAMES[v]) + "</span>" : "") + "</span>" +
+        '<span class="n">' + nf.format(n) + '</span><span class="bar" aria-hidden="true"><i style="width:' + (max ? (n / max * 100) : 0) + '%"></i></span></button></li>';
+    }).join("");
+  }
+
+  function renderChips() {
+    var h = "";
+    CATS.forEach(function (c) {
+      if (S.filters[c.key] != null) h += '<span class="chip"><b>' + c.label + ":</b> " + esc(S.filters[c.key]) + ' <button type="button" data-rm="' + c.key + '" aria-label="Remove ' + c.label + ' filter">×</button></span>';
+    });
+    if (S.q) h += '<span class="chip"><b>Search:</b> ' + esc(S.q) + ' <button type="button" data-rm="q" aria-label="Clear search">×</button></span>';
+    if (S.onlyChanged) h += '<span class="chip"><b>Showing:</b> changed schools <button type="button" data-rm="changed" aria-label="Show all schools">×</button></span>';
+    if (h) h += '<button class="linkbtn" type="button" id="clearAll">Clear all</button>';
+    else h = '<span class="hint">All schools. Pick a filter or search to narrow down.</span>';
+    $("chips").innerHTML = h;
+  }
+
+  function renderStats() {
+    var t = totals(S.rows);
+    $("sSchools").textContent = fmt(t.n);
+    $("sPupils").textContent = fmt(t.p);
+    $("sTeachers").textContent = fmt(t.t);
+    $("sRatio").textContent = t.t ? (t.p / t.t).toFixed(1) : "–";
+  }
+
+  /* ---------- Empty state ---------- */
+  function emptyState() {
+    $("pager").hidden = true;
+    var any = S.q || S.onlyChanged || Object.keys(S.filters).some(function (k) { return S.filters[k] != null; });
+    $("scroll").innerHTML = '<div class="state"><h2>No schools match</h2><p>' +
+      (S.q ? "Nothing matches “" + esc(S.q) + "” with the current filters. Check the spelling, or try a school code such as <code>JBA1001</code>." : "No school fits every filter you picked.") +
+      "</p>" + (any ? '<button class="btn btn-primary" type="button" id="emptyClear">Clear filters and search</button>' : "") + deletedHint() + "</div>";
+  }
+
+  function renderTable() {
+    if (!S.rows.length) return emptyState();
+    var pages = Math.ceil(S.rows.length / S.size);
+    if (S.page >= pages) S.page = pages - 1;
+    var start = S.page * S.size, slice = S.rows.slice(start, start + S.size);
+    var t = totals(S.rows);
+    var h = '<table><caption class="sr-only">Schools, sorted by ' + S.sort.key + "</caption><thead><tr>" + COLS.map(function (c) {
+      var s = S.sort.key === c.key ? ' aria-sort="' + (S.sort.dir > 0 ? "ascending" : "descending") + '"' : "";
+      return '<th scope="col" class="' + (c.cls || "") + '"' + s + '><button type="button" data-sort="' + c.key + '">' + c.label + ' <span class="arrow" aria-hidden="true">↑</span></button></th>';
+    }).join("") + "</tr></thead><tbody>";
+    h += slice.map(function (r) {
+      return '<tr data-kod="' + esc(r.kod) + '"' + (S.selected === r.kod ? ' class="sel"' : "") + ">" +
+        '<td class="name sticky" title="' + esc(r.nama) + '"><a href="#" data-open="' + esc(r.kod) + '" style="color:inherit;text-decoration:none">' + esc(r.nama) + "</a>" + stBadge(r._st) + "</td>" +
+        '<td class="code">' + esc(r.kod) + "</td>" +
+        '<td><span class="tag" title="' + esc(TYPE_NAMES[r.jenis] || "") + '">' + esc(r.jenis) + "</span></td>" +
+        '<td><span class="tag ' + esc(r.peringkat) + '">' + esc(r.peringkat) + "</span></td>" +
+        "<td>" + esc(r.negeri) + "</td><td>" + esc(r.ppd) + "</td><td>" + esc(r.bandar) + "</td>" +
+        '<td class="num">' + fmt(r.bil_murid) + '</td><td class="num">' + fmt(r.bil_guru) + "</td></tr>";
+    }).join("");
+    h += '</tbody><tfoot><tr><td class="sticky">Total · ' + nf.format(t.n) + ' schools</td><td colspan="6"></td><td class="num">' + fmt(t.p) + '</td><td class="num">' + fmt(t.t) + "</td></tr></tfoot></table>";
+    $("scroll").innerHTML = h;
+    $("pager").hidden = false;
+    $("range").textContent = nf.format(start + 1) + "–" + nf.format(start + slice.length) + " of " + nf.format(S.rows.length) + " results";
+    $("prev").disabled = S.page === 0;
+    $("next").disabled = S.page >= pages - 1;
+  }
+
+  function renderSummary() {
+    if (!S.rows.length) return emptyState();
+    $("pager").hidden = true;
+    var cat = CATS.filter(function (c) { return c.key === S.cat; })[0], g = {};
+    S.rows.forEach(function (r) {
+      var v = r[S.cat] || "(blank)", o = g[v] || (g[v] = { n: 0, p: 0, t: 0, r: 0, m: 0 });
+      o.n++; o.p += r.bil_murid || 0; o.t += r.bil_guru || 0;
+      if (r.peringkat === "Rendah") o.r++; else if (r.peringkat === "Menengah") o.m++;
+    });
+    var keys = Object.keys(g).sort(function (a, b) { return g[b].n - g[a].n || a.localeCompare(b); });
+    var T = totals(S.rows);
+    var h = '<div class="summary"><table><caption class="sr-only">Summary by ' + cat.label + '</caption><thead><tr><th scope="col" class="sticky">' + cat.label +
+      '</th><th scope="col" class="num">Schools</th><th scope="col" class="num">Primary</th><th scope="col" class="num">Secondary</th><th scope="col" class="num">Pupils</th><th scope="col" class="num">Teachers</th><th scope="col" class="num">Pupils / teacher</th><th scope="col" class="num">Share</th></tr></thead><tbody>';
+    h += keys.map(function (k) {
+      var o = g[k];
+      return '<tr><td class="name sticky"><button class="filterlink" type="button" data-pick="' + esc(k) + '">' + esc(k) + "</button></td>" +
+        '<td class="num">' + fmt(o.n) + '</td><td class="num">' + fmt(o.r) + '</td><td class="num">' + fmt(o.m) + '</td><td class="num">' + fmt(o.p) + '</td><td class="num">' + fmt(o.t) +
+        '</td><td class="num">' + (o.t ? (o.p / o.t).toFixed(1) : "–") + '</td><td class="num">' + (o.n / T.n * 100).toFixed(1) + "%</td></tr>";
+    }).join("");
+    h += '</tbody><tfoot><tr><td class="sticky">Total · ' + nf.format(keys.length) + " " + cat.label.toLowerCase() + (keys.length === 1 ? "" : "s") +
+      '</td><td class="num">' + fmt(T.n) + '</td><td class="num"></td><td class="num"></td><td class="num">' + fmt(T.p) + '</td><td class="num">' + fmt(T.t) + '</td><td class="num">' + (T.t ? (T.p / T.t).toFixed(1) : "–") + '</td><td class="num">100%</td></tr></tfoot></table></div>';
+    $("scroll").innerHTML = h;
+  }
+
+  /* ---------- Detail drawer ---------- */
+  var lastFocus = null;
+  function openDetail(kod) {
+    var r = S.byKod[kod]; if (!r) return;
+    S.selected = kod; S.mode = "detail"; S.dirty = false;
+    if (!$("drawer").classList.contains("open")) lastFocus = document.activeElement;
+    document.querySelectorAll("tbody tr.sel").forEach(function (tr) { tr.classList.remove("sel"); });
+    var tr = document.querySelector('tbody tr[data-kod="' + kod + '"]'); if (tr) tr.classList.add("sel");
+    $("dTitle").textContent = r.nama; $("dCode").textContent = r.kod;
+    var email = /@/.test(r.emel) ? '<a href="mailto:' + esc(r.emel) + '">' + esc(r.emel) + "</a>" : esc(r.emel || "–");
+    var tel = /\d{6,}/.test(r.telefon) ? '<a href="tel:' + esc(r.telefon.replace(/[^\d+]/g, "")) + '">' + esc(r.telefon) + "</a>" : esc(r.telefon || "–");
+    var fl = function (k) { return r[k] ? '<button class="filterlink" type="button" data-filter="' + k + '" data-v="' + esc(r[k]) + '">' + esc(r[k]) + "</button>" : "–"; };
+    var map = r.lat != null && r.lng != null;
+    var note = r._st === "added" ? '<div class="note"><span>Added in this browser. Not in the original data.</span></div>'
+      : r._st === "edited" ? '<div class="note"><span>Edited in this browser.</span><button class="linkbtn" type="button" data-act="revert">Revert to original</button></div>' : "";
+    $("dBody").innerHTML = note +
+      '<div class="kpis"><div class="kpi"><div class="label">Pupils</div><div class="v">' + fmt(r.bil_murid) + '</div></div><div class="kpi"><div class="label">Teachers</div><div class="v">' + fmt(r.bil_guru) +
+      '</div></div><div class="kpi"><div class="label">Ratio</div><div class="v">' + (r.bil_guru ? (r.bil_murid / r.bil_guru).toFixed(1) : "–") + "</div></div></div>" +
+      "<dl><dt>Type</dt><dd>" + fl("jenis") + (TYPE_NAMES[r.jenis] ? ' <span class="hint">' + esc(TYPE_NAMES[r.jenis]) + "</span>" : "") + "</dd>" +
+      "<dt>Level</dt><dd>" + fl("peringkat") + "</dd><dt>State</dt><dd>" + fl("negeri") + "</dd><dt>PPD</dt><dd>" + fl("ppd") + "</dd><dt>Town</dt><dd>" + fl("bandar") + "</dd>" +
+      "<dt>Address</dt><dd>" + esc(r.alamat || "–") + (r.poskod || r.bandar ? "<br>" + esc([r.poskod, r.bandar].filter(Boolean).join(" ")) : "") + "<br>" + esc(r.negeri) + "</dd>" +
+      "<dt>Phone</dt><dd>" + tel + "</dd><dt>Email</dt><dd>" + email + "</dd>" +
+      "<dt>Coordinates</dt><dd>" + (map ? r.lat.toFixed(5) + ", " + r.lng.toFixed(5) : "Not recorded") + "</dd></dl>" +
+      '<div class="actions">' + (map ? '<a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps?q=' + r.lat + "," + r.lng + '">Open in Google Maps ↗</a>' : "") +
+      '<button class="btn" type="button" id="copyBtn">Copy details</button></div>' +
+      '<div class="actions"><button class="btn btn-primary" type="button" data-act="edit">Edit school</button><button class="btn btn-danger" type="button" data-act="delete">Delete school</button></div>' +
+      (map ? '<p class="hint" style="margin-top:10px">The map link needs internet. Everything else works offline.</p>' : "");
+    $("copyBtn").onclick = function () {
+      var txt = [r.nama, r.kod, r.alamat, [r.poskod, r.bandar].join(" "), r.negeri, "Tel: " + r.telefon, "Email: " + r.emel].join("\n");
+      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { $("copyBtn").textContent = "Copied"; }, function () { $("copyBtn").textContent = "Copy not allowed here"; });
+    };
+    showDrawer($("dClose"));
+  }
+  function showDrawer(focusEl) {
+    $("drawer").hidden = false;
+    $("drawer").querySelector(".content").scrollTop = 0;
+    requestAnimationFrame(function () { $("drawer").classList.add("open"); $("scrim").classList.add("open"); (focusEl || $("dClose")).focus(); });
+  }
+  function closeDetail() {
+    if (S.mode === "form" && S.dirty && !confirm("Discard the changes you made to this school?")) return;
+    S.mode = null; S.dirty = false;
+    $("drawer").classList.remove("open"); $("scrim").classList.remove("open");
+    setTimeout(function () { $("drawer").hidden = true; }, 200);
+    if (lastFocus && document.contains(lastFocus)) lastFocus.focus();
+  }
+
+  /* ---------- Local edits (kept in this browser) ---------- */
+  var KEY = "malaysia-schools-edits-v1";
+  var FIELDS = ["kod", "nama", "jenis", "peringkat", "negeri", "ppd", "bandar", "alamat", "poskod", "telefon", "emel", "bil_murid", "bil_guru", "lat", "lng"];
+  function emptyEdits() { return { added: {}, edited: {}, deleted: {}, savedStamp: null, changedSinceSave: false }; }
+  function loadEdits() {
+    var e = null;
+    try { e = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (x) { e = null; }
+    if (!e || typeof e !== "object") return emptyEdits();
+    var d = emptyEdits();
+    ["added", "edited", "deleted"].forEach(function (k) { if (e[k] && typeof e[k] === "object") d[k] = e[k]; });
+    d.savedStamp = e.savedStamp || null; d.changedSinceSave = !!e.changedSinceSave;
+    return d;
+  }
+  function saveEdits() {
+    try { localStorage.setItem(KEY, JSON.stringify(S.edits)); return true; }
+    catch (x) { toast("This browser would not store the change (storage full or blocked). Use Changes → Save data file to keep your work.", null, true); return false; }
+  }
+  function indexRec(o) {
+    o._s = [o.nama, o.kod, o.bandar, o.alamat, o.poskod, o.ppd, o.negeri, o.emel, o.telefon, o.jenis].join(" ").toLowerCase();
+    return o;
+  }
+  function rebuild() {
+    var E = S.edits, out = [];
+    S.base.forEach(function (b) {
+      if (E.deleted[b.kod] || E.added[b.kod]) return;
+      var e = E.edited[b.kod];
+      out.push(indexRec(e ? Object.assign({}, e, { _st: "edited" }) : Object.assign({}, b)));
+    });
+    Object.keys(E.added).forEach(function (k) { out.push(indexRec(Object.assign({}, E.added[k], { _st: "added" }))); });
+    S.all = out; S.byKod = {};
+    out.forEach(function (r) { S.byKod[r.kod] = r; });
+  }
+  function changeCount() { var E = S.edits; return Object.keys(E.added).length + Object.keys(E.edited).length + Object.keys(E.deleted).length; }
+  function snapshot() { return JSON.stringify(S.edits); }
+  function commit(prev, msg) {
+    S.edits.changedSinceSave = true;
+    if (!saveEdits()) { S.edits = JSON.parse(prev); rebuild(); render(); return false; }
+    rebuild(); render();
+    toast(msg, { label: "Undo", fn: function () { S.edits = JSON.parse(prev); saveEdits(); rebuild(); render(); if (S.mode) closeDetail(); toast("Undone."); } });
+    return true;
+  }
+  function stBadge(st) { return st ? '<span class="badge ' + st + '">' + (st === "added" ? "New" : st === "edited" ? "Edited" : "Deleted") + "</span>" : ""; }
+  function renderChangesBtn() {
+    var n = changeCount();
+    $("changesBtn").hidden = !n;
+    $("changesN").textContent = n;
+    $("changesBtn").setAttribute("aria-label", n + " local change" + (n === 1 ? "" : "s"));
+  }
+
+  function deletedHint() {
+    if (!S.q || !S.edits) return "";
+    var t = S.q.toLowerCase(), hit = Object.keys(S.edits.deleted).map(function (k) { return S.baseBy[k]; })
+      .filter(function (r) { return r && (r.kod.toLowerCase() === t || r.nama.toLowerCase().indexOf(t) >= 0); })[0];
+    return hit ? '<p class="hint">' + esc(hit.nama) + " (" + esc(hit.kod) + ') was deleted in this browser. <button class="linkbtn" type="button" data-restore="' + esc(hit.kod) + '">Restore it</button></p>' : "";
+  }
+
+  /* ---------- Toast ---------- */
+  var toastTimer;
+  function toast(msg, action, isError) {
+    $("toastMsg").textContent = msg;
+    $("toast").classList.toggle("error", !!isError);
+    var b = $("toastAct");
+    b.hidden = !action;
+    if (action) { b.textContent = action.label; b.onclick = function () { hideToast(); action.fn(); }; }
+    $("toast").classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, action ? 8000 : 4000);
+  }
+  function hideToast() { $("toast").classList.remove("show"); }
+
+  /* ---------- Add / edit form ---------- */
+  var FORM = [
+    { k: "kod", l: "School code", req: 1, ph: "e.g. JBA1001", help: "KPM code: 3 letters then 4 letters or digits. Cannot be changed later." },
+    { k: "nama", l: "School name", req: 1, wide: 1, ph: "e.g. SEKOLAH KEBANGSAAN TAMAN UNIVERSITI" },
+    { k: "jenis", l: "Type", req: 1, list: 1, ph: "e.g. SK" },
+    { k: "peringkat", l: "Level", req: 1, list: 1, ph: "Rendah or Menengah" },
+    { k: "negeri", l: "State", req: 1, list: 1 },
+    { k: "ppd", l: "PPD", list: 1, ph: "e.g. PPD JOHOR BAHRU" },
+    { k: "bandar", l: "Town", list: 1 },
+    { k: "poskod", l: "Postcode", ph: "5 digits", mode: "numeric" },
+    { k: "alamat", l: "Address", wide: 1 },
+    { k: "telefon", l: "Phone", type: "tel", ph: "e.g. 073596484" },
+    { k: "emel", l: "Email", type: "email", ph: "e.g. JBA1001@moe.edu.my" },
+    { k: "bil_murid", l: "Pupils", num: 1, mode: "numeric" },
+    { k: "bil_guru", l: "Teachers", num: 1, mode: "numeric" },
+    { k: "lat", l: "Latitude", dec: 1, mode: "decimal", ph: "e.g. 1.5564" },
+    { k: "lng", l: "Longitude", dec: 1, mode: "decimal", ph: "e.g. 103.7793" }
+  ];
+  // Values that group schools into categories are matched to the existing spelling, so "kangar" joins "KANGAR".
+  var UPPER = { jenis: 1, ppd: 1, bandar: 1, nama: 1, alamat: 1, kod: 1 };
+  function distinct(k) { var m = {}; S.all.forEach(function (r) { if (r[k]) m[r[k]] = 1; }); return Object.keys(m).sort(); }
+  function canon(k, v) {
+    v = v.replace(/\s+/g, " ").trim();
+    if (!v) return v;
+    var hit = distinct(k).filter(function (x) { return x.toLowerCase() === v.toLowerCase(); })[0];
+    return hit || (UPPER[k] ? v.toUpperCase() : v);
+  }
+
+  function openForm(kod) {
+    var isNew = !kod, r = isNew ? {} : S.byKod[kod];
+    if (!isNew && !r) return;
+    if (isNew) { CATS.forEach(function (c) { if (S.filters[c.key] != null) r[c.key] = S.filters[c.key]; }); }
+    if (!$("drawer").classList.contains("open")) lastFocus = document.activeElement;
+    S.mode = "form"; S.dirty = false; S.formKod = kod || null;
+    $("dTitle").textContent = isNew ? "Add a school" : "Edit school";
+    $("dCode").textContent = isNew ? "Fields marked * are required" : r.kod + " · " + r.nama;
+    var h = '<form id="editForm" novalidate><div class="form-summary" id="formSummary" role="alert" hidden></div><div class="form-grid">';
+    FORM.forEach(function (f) {
+      var v = r[f.k] == null ? "" : r[f.k], ro = f.k === "kod" && !isNew;
+      h += '<div class="field' + (f.wide ? " wide" : "") + '"><label for="f_' + f.k + '">' + f.l + (f.req ? '<span class="req" aria-hidden="true">*</span>' : "") + "</label>" +
+        '<input id="f_' + f.k + '" name="' + f.k + '" type="' + (f.type || "text") + '" value="' + esc(v) + '"' +
+        (f.ph ? ' placeholder="' + esc(f.ph) + '"' : "") + (f.mode ? ' inputmode="' + f.mode + '"' : "") + (f.list ? ' list="dl_' + f.k + '"' : "") +
+        (f.req ? ' required aria-required="true"' : "") + (ro ? " readonly" : "") + ' autocomplete="off" aria-describedby="e_' + f.k + (f.help ? " h_" + f.k : "") + '">' +
+        (f.help ? '<span class="help" id="h_' + f.k + '">' + (ro ? "The code identifies the school and cannot be changed." : f.help) + "</span>" : "") +
+        '<span class="err" id="e_' + f.k + '"></span></div>';
+    });
+    h += "</div>";
+    FORM.forEach(function (f) { if (f.list) h += '<datalist id="dl_' + f.k + '">' + distinct(f.k).map(function (v) { return '<option value="' + esc(v) + '">'; }).join("") + "</datalist>"; });
+    h += '<div class="form-actions"><button class="btn" type="button" data-act="cancel">Cancel</button><button class="btn btn-primary" type="submit">' + (isNew ? "Add school" : "Save changes") + "</button></div></form>";
+    $("dBody").innerHTML = h;
+    $("editForm").addEventListener("input", function (e) { S.dirty = true; var er = $("e_" + e.target.name); if (er && er.textContent) { er.textContent = ""; e.target.removeAttribute("aria-invalid"); } });
+    $("editForm").addEventListener("submit", function (e) { e.preventDefault(); submitForm(isNew); });
+    showDrawer($(isNew ? "f_kod" : "f_nama"));
+  }
+
+  function readForm() {
+    var o = {};
+    FORM.forEach(function (f) { o[f.k] = $("f_" + f.k).value; });
+    return o;
+  }
+  function validate(o, isNew) {
+    var err = {}, out = {};
+    var kod = o.kod.replace(/\s+/g, "").toUpperCase();
+    if (isNew) {
+      if (!kod) err.kod = "Enter the school code.";
+      else if (!/^[A-Z]{3}[0-9A-Z]{4}$/.test(kod)) err.kod = "Use 3 letters then 4 letters or digits, e.g. JBA1001.";
+      else if (S.byKod[kod]) err.kod = "Code " + kod + " is already used by " + S.byKod[kod].nama + ".";
+    }
+    out.kod = isNew ? kod : S.formKod;
+    ["nama", "jenis", "peringkat", "negeri", "ppd", "bandar", "alamat"].forEach(function (k) { out[k] = canon(k, o[k]); });
+    if (!out.nama) err.nama = "Enter the school name.";
+    else if (out.nama.length < 3) err.nama = "The name looks too short.";
+    if (!out.jenis) err.jenis = "Enter the school type, e.g. SK or SMK.";
+    if (!out.peringkat) err.peringkat = "Enter the level, e.g. Rendah or Menengah.";
+    if (!out.negeri) err.negeri = "Choose the state.";
+    else if (distinct("negeri").indexOf(out.negeri) < 0) err.negeri = "Pick one of the 16 states or territories from the list.";
+    var pc = o.poskod.trim();
+    if (pc && !/^\d{5}$/.test(pc)) err.poskod = "A postcode has 5 digits, e.g. 81100.";
+    out.poskod = pc;
+    var tel = o.telefon.trim();
+    if (tel && !/^tiada$/i.test(tel) && !/^\+?[0-9][0-9\s\-()]{6,18}$/.test(tel)) err.telefon = "Use digits only, e.g. 073596484. Write TIADA if there is none.";
+    out.telefon = /^tiada$/i.test(tel) ? "TIADA" : tel;
+    var em = o.emel.trim();
+    if (em && !/^tiada$/i.test(em) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) err.emel = "That is not an email address. Write TIADA if there is none.";
+    out.emel = /^tiada$/i.test(em) ? "TIADA" : em;
+    ["bil_murid", "bil_guru"].forEach(function (k) {
+      var v = o[k].replace(/[,\s]/g, "");
+      if (!v) { out[k] = null; return; }
+      if (!/^\d+$/.test(v) || +v > 100000) err[k] = "Enter a whole number from 0 to 100,000."; else out[k] = +v;
+    });
+    var la = o.lat.trim(), ln = o.lng.trim();
+    if (la || ln) {
+      if (!la) err.lat = "Enter the latitude too, or clear both.";
+      else if (isNaN(+la) || +la < 0 || +la > 8) err.lat = "Malaysia lies between latitude 0 and 8.";
+      if (!ln) err.lng = "Enter the longitude too, or clear both.";
+      else if (isNaN(+ln) || +ln < 99 || +ln > 120) err.lng = "Malaysia lies between longitude 99 and 120.";
+    }
+    out.lat = la ? +la : null; out.lng = ln ? +ln : null;
+    return { err: err, rec: out };
+  }
+  function submitForm(isNew) {
+    var v = validate(readForm(), isNew), keys = Object.keys(v.err);
+    FORM.forEach(function (f) {
+      var m = v.err[f.k] || "";
+      $("e_" + f.k).textContent = m;
+      if (m) $("f_" + f.k).setAttribute("aria-invalid", "true"); else $("f_" + f.k).removeAttribute("aria-invalid");
+    });
+    if (keys.length) {
+      $("formSummary").hidden = false;
+      $("formSummary").textContent = keys.length === 1 ? "One field needs fixing before you can save." : keys.length + " fields need fixing before you can save.";
+      $("f_" + FORM.filter(function (f) { return v.err[f.k]; })[0].k).focus();
+      return;
+    }
+    var rec = {}; FIELDS.forEach(function (k) { rec[k] = v.rec[k] == null ? (k === "bil_murid" || k === "bil_guru" || k === "lat" || k === "lng" ? null : "") : v.rec[k]; });
+    var prev = snapshot(), E = S.edits, kod = rec.kod, msg;
+    if (isNew) {
+      E.added[kod] = rec; delete E.deleted[kod]; msg = "Added " + rec.nama + ".";
+    } else if (E.added[kod]) {
+      E.added[kod] = rec; msg = "Saved changes to " + rec.nama + ".";
+    } else {
+      var b = S.baseBy[kod], same = b && FIELDS.every(function (k) { return (b[k] == null ? "" : String(b[k])) === (rec[k] == null ? "" : String(rec[k])); });
+      if (same) delete E.edited[kod]; else E.edited[kod] = rec;
+      msg = same ? "No differences from the original. " + rec.nama + " is unchanged." : "Saved changes to " + rec.nama + ".";
+    }
+    S.dirty = false;
+    if (commit(prev, msg)) openDetail(kod);
+  }
+
+  function deleteSchool(kod) {
+    var r = S.byKod[kod]; if (!r) return;
+    if (!confirm("Delete " + r.nama + " (" + kod + ")?\n\nYou can undo this, or restore it later from Changes.")) return;
+    var prev = snapshot(), E = S.edits;
+    if (E.added[kod]) delete E.added[kod]; else { E.deleted[kod] = true; delete E.edited[kod]; }
+    S.mode = null; closeDetail();
+    commit(prev, "Deleted " + r.nama + ".");
+  }
+  function revertSchool(kod) {
+    var prev = snapshot(); delete S.edits.edited[kod];
+    if (commit(prev, "Reverted to the original record.")) openDetail(kod);
+  }
+  function restoreSchool(kod) {
+    var prev = snapshot(); delete S.edits.deleted[kod];
+    if (commit(prev, "Restored " + (S.baseBy[kod] || {}).nama + ".")) openChanges();
+  }
+
+  /* ---------- Changes panel ---------- */
+  function openChanges() {
+    var E = S.edits, n = changeCount();
+    if (!$("drawer").classList.contains("open")) lastFocus = document.activeElement;
+    S.mode = "changes"; S.dirty = false;
+    $("dTitle").textContent = "Local changes";
+    $("dCode").textContent = Object.keys(E.added).length + " added · " + Object.keys(E.edited).length + " edited · " + Object.keys(E.deleted).length + " deleted";
+    if (!n) { $("dBody").innerHTML = '<div class="state"><h2>No changes</h2><p>Open a school to edit or delete it, or use Add school.</p></div>'; showDrawer(); return; }
+    var item = function (kod, st) {
+      var r = st === "deleted" ? S.baseBy[kod] || { nama: kod } : S.byKod[kod] || { nama: kod };
+      return "<li><span>" + stBadge(st).replace("margin-left: 6px", "") + " " + esc(r.nama) + ' <span class="hint">' + esc(kod) + "</span></span>" +
+        (st === "deleted" ? '<button class="btn" type="button" data-act="restore" data-kod="' + esc(kod) + '">Restore</button>'
+          : '<button class="btn" type="button" data-act="open" data-kod="' + esc(kod) + '">Open</button>') + "</li>";
+    };
+    var list = Object.keys(E.added).map(function (k) { return item(k, "added"); })
+      .concat(Object.keys(E.edited).map(function (k) { return item(k, "edited"); }))
+      .concat(Object.keys(E.deleted).map(function (k) { return item(k, "deleted"); }));
+    $("dBody").innerHTML =
+      '<p style="margin:0 0 12px">These changes are saved in this browser on this computer only. To keep them for good, or share them, save a new data file and put it in place of <code>data/schools.js</code>.</p>' +
+      '<div class="actions" style="margin-top:0"><button class="btn btn-primary" type="button" data-act="savefile">Save data file</button>' +
+      '<button class="btn" type="button" data-act="showchanged">Show changed schools</button>' +
+      '<button class="btn btn-danger" type="button" data-act="discard">Discard all</button></div>' +
+      '<ul class="change-list">' + list.join("") + "</ul>";
+    showDrawer();
+  }
+  function saveDataFile() {
+    var stamp = new Date().toISOString();
+    var rows = S.all.slice().sort(function (a, b) { return String(a.negeri).localeCompare(String(b.negeri)) || String(a.nama).localeCompare(String(b.nama)); });
+    var js = "window.SCHOOL_DATA_STAMP=" + JSON.stringify(stamp) + ";\n" +
+      "window.SCHOOL_FIELDS=" + JSON.stringify(FIELDS) + ";\n" +
+      "window.SCHOOL_ROWS=" + JSON.stringify(rows.map(function (r) { return FIELDS.map(function (k) { return r[k] == null ? null : r[k]; }); })) + ";\n";
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([js], { type: "text/javascript;charset=utf-8" }));
+    a.download = "schools.js"; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    S.edits.savedStamp = stamp; S.edits.changedSinceSave = false; saveEdits();
+    toast("Saved schools.js. Put it in the data folder in place of the old one, then reload.");
+  }
+  function discardAll() {
+    if (!confirm("Discard all " + changeCount() + " local changes and go back to the original data?")) return;
+    var prev = snapshot(); S.edits = emptyEdits(); S.onlyChanged = false;
+    S.mode = null; closeDetail();
+    commit(prev, "All local changes discarded.");
+  }
+
+  /* ---------- CSV export of the current filter ---------- */
+  function exportCsv() {
+    var F = ["kod", "nama", "jenis", "peringkat", "negeri", "ppd", "bandar", "alamat", "poskod", "telefon", "emel", "bil_murid", "bil_guru", "lat", "lng"];
+    var H = ["Code", "Name", "Type", "Level", "State", "PPD", "Town", "Address", "Postcode", "Phone", "Email", "Pupils", "Teachers", "Latitude", "Longitude"];
+    var q = function (v) { v = v == null ? "" : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    // Postcodes and phones are written as text so Excel keeps their leading zeros.
+    var line = function (r) { return F.map(function (k) { return (k === "poskod" || k === "telefon") && /^0\d/.test(r[k] || "") ? '="' + r[k] + '"' : q(r[k]); }).join(","); };
+    var csv = "﻿" + H.join(",") + "\r\n" + S.rows.map(line).join("\r\n");
+    var name = ["schools"].concat(CATS.filter(function (c) { return S.filters[c.key] != null; }).map(function (c) { return S.filters[c.key]; }), S.q ? [S.q] : [])
+      .join("-").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + ".csv";
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+
+  /* ---------- Events ---------- */
+  function setFilter(k, v) { if (v == null || S.filters[k] === v) delete S.filters[k]; else S.filters[k] = v; S.page = 0; render(); }
+  function clearAll() { S.filters = {}; S.q = ""; S.onlyChanged = false; $("q").value = ""; S.page = 0; render(); }
+
+  function bind() {
+    var timer;
+    $("q").addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(function () { S.q = $("q").value.trim(); S.page = 0; render(); }, 120); });
+    $("qClear").onclick = function () { $("q").value = ""; S.q = ""; S.page = 0; render(); $("q").focus(); };
+    $("exportBtn").onclick = exportCsv;
+    $("addBtn").onclick = function () { openForm(null); };
+    $("changesBtn").onclick = openChanges;
+    $("tabs").addEventListener("click", function (e) { var b = e.target.closest("[data-cat]"); if (b) { S.cat = b.dataset.cat; S.facetQ = ""; $("facetQ").value = ""; render(); } });
+    $("tabs").addEventListener("keydown", function (e) {
+      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      var i = CATS.findIndex(function (c) { return c.key === S.cat; });
+      S.cat = CATS[(i + (e.key === "ArrowRight" ? 1 : CATS.length - 1)) % CATS.length].key; render();
+      document.querySelector('.tab[data-cat="' + S.cat + '"]').focus();
+    });
+    $("facetList").addEventListener("click", function (e) { var b = e.target.closest("[data-val]"); if (b) setFilter(S.cat, b.dataset.val); });
+    $("facetClear").onclick = function () { setFilter(S.cat, null); };
+    $("facetQ").addEventListener("input", function () { S.facetQ = this.value.trim(); renderFacet(); });
+    $("facetSort").onchange = function () { S.facetSort = this.value; renderFacet(); };
+    $("facetToggle").onclick = function () { var c = $("aside").classList.toggle("collapsed"); this.setAttribute("aria-expanded", !c); };
+    if (matchMedia("(max-width: 860px)").matches) { $("aside").classList.add("collapsed"); $("facetToggle").setAttribute("aria-expanded", "false"); }
+    $("chips").addEventListener("click", function (e) {
+      if (e.target.id === "clearAll") return clearAll();
+      var b = e.target.closest("[data-rm]"); if (!b) return;
+      if (b.dataset.rm === "changed") { S.onlyChanged = false; S.page = 0; render(); return; }
+      if (b.dataset.rm === "q") { S.q = ""; $("q").value = ""; S.page = 0; render(); } else setFilter(b.dataset.rm, null);
+    });
+    $("viewTable").onclick = function () { S.view = "table"; render(); };
+    $("viewSummary").onclick = function () { S.view = "summary"; render(); };
+    $("scroll").addEventListener("click", function (e) {
+      if (e.target.id === "emptyClear") return clearAll();
+      if (e.target.dataset.restore) { var k = e.target.dataset.restore, prev = snapshot(); delete S.edits.deleted[k]; commit(prev, "Restored " + S.baseBy[k].nama + "."); return; }
+      var s = e.target.closest("[data-sort]");
+      if (s) { var k = s.dataset.sort; S.sort = { key: k, dir: S.sort.key === k ? -S.sort.dir : (k === "bil_murid" || k === "bil_guru" ? -1 : 1) }; S.page = 0; render(); return; }
+      var p = e.target.closest("[data-pick]"); if (p) { S.filters[S.cat] = p.dataset.pick; S.view = "table"; S.page = 0; render(); return; }
+      var tr = e.target.closest("tr[data-kod]"); if (tr) { e.preventDefault(); openDetail(tr.dataset.kod); }
+    });
+    $("pageSize").onchange = function () { S.size = +this.value; S.page = 0; render(); };
+    $("prev").onclick = function () { S.page--; render(); $("scroll").scrollTop = 0; };
+    $("next").onclick = function () { S.page++; render(); $("scroll").scrollTop = 0; };
+    $("dClose").onclick = closeDetail; $("scrim").onclick = closeDetail;
+    $("dBody").addEventListener("click", function (e) {
+      var a = e.target.closest("[data-act]"); if (!a) return;
+      var act = a.dataset.act, kod = a.dataset.kod || S.selected;
+      if (act === "edit") openForm(S.selected);
+      else if (act === "delete") deleteSchool(S.selected);
+      else if (act === "revert") revertSchool(S.selected);
+      else if (act === "cancel") { if (S.formKod) { if (!S.dirty || confirm("Discard the changes you made to this school?")) openDetail(S.formKod); } else closeDetail(); }
+      else if (act === "restore") restoreSchool(kod);
+      else if (act === "open") openDetail(kod);
+      else if (act === "savefile") saveDataFile();
+      else if (act === "discard") discardAll();
+      else if (act === "showchanged") { S.mode = null; closeDetail(); S.onlyChanged = true; S.filters = {}; S.q = ""; $("q").value = ""; S.view = "table"; S.page = 0; render(); }
+    });
+    window.addEventListener("beforeunload", function (e) { if (S.mode === "form" && S.dirty) { e.preventDefault(); e.returnValue = ""; } });
+    $("dBody").addEventListener("click", function (e) { var b = e.target.closest("[data-filter]"); if (b) { closeDetail(); S.filters[b.dataset.filter] = b.dataset.v; S.cat = b.dataset.filter; S.view = "table"; S.page = 0; render(); } });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && $("drawer").classList.contains("open")) closeDetail();
+      if (e.key === "/" && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); $("q").focus(); }
+      if (e.key === "Tab" && $("drawer").classList.contains("open")) {
+        var f = Array.prototype.filter.call($("drawer").querySelectorAll("a[href], button:not([disabled]), input:not([readonly])"), function (x) { return x.offsetParent !== null; }); if (!f.length) return;
+        if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+        else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+      }
+    });
+  }
+
+  skeleton();
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else setTimeout(init, 0);
+})();
+</script>
+</body>
+</html>
