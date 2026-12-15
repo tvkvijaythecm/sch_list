@@ -48,6 +48,15 @@ with open(os.path.join(DEST, "schools.js"), "w", encoding="utf-8") as f:
     f.write("window.SCHOOL_ROWS=" + json.dumps([[r[k] for k in FIELDS] for r in rows],
                                                ensure_ascii=False, separators=(",", ":")) + ";\n")
 
+# Compact JSON for the online page (fetched over HTTP; the server compresses it).
+import datetime
+with open(os.path.join(DEST, "schools.data.json"), "w", encoding="utf-8") as f:
+    json.dump({"stamp": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+               "source": "ekoko.my/sekolah (KPM data)",
+               "fields": FIELDS,
+               "rows": [[r[k] for k in FIELDS] for r in rows]},
+              f, ensure_ascii=False, separators=(",", ":"))
+
 print(len(rows), "schools written")
 print("no coordinates:", sum(1 for r in rows if r["lat"] is None))
 print("no pupil count:", sum(1 for r in rows if not r["bil_murid"]))

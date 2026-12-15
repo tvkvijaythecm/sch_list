@@ -56,6 +56,12 @@ def collect_codes():
             time.sleep(0.3)
         got = sum(1 for v in codes.values() if v == st)
         print(f"{st}: {got} codes (site says {expected})", flush=True)
+        if expected is not None and got < expected:
+            # The listing is sorted by name; two schools with the same name can straddle a
+            # page boundary, so one shows twice and the other is skipped. Find it in the
+            # per-type listings (also sorted by name) and add it with add_code below.
+            print(f"WARNING {st}: {expected - got} school(s) missing from the listing, "
+                  f"probably a duplicate name at a page boundary. Check /sekolah/jenis/* for it.", flush=True)
     json.dump(codes, open(path, "w"))
     return codes
 

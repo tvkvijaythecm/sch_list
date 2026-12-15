@@ -24,6 +24,8 @@ Changes are kept in the browser on that computer (`localStorage`). To make them 
 
 ## Data
 
+10,230 schools. 15 have no coordinates and 11 have no pupil count in the source.
+
 | File | Contents |
 | --- | --- |
 | `data/schools.js` | The copy the page loads |
@@ -39,4 +41,7 @@ Source: the public school directory at [ekoko.my/sekolah](https://ekoko.my/sekol
 ```sh
 python3 scripts/scrape.py out        # downloads every school page (about 30 minutes); resumes if stopped
 python3 scripts/build.py out data    # writes data/schools.json, schools.csv and schools.js
+rm data/schools.data.json            # only the online version uses this
 ```
+
+The state listings on the source site are sorted by name. When two schools in a state share a name, one can be skipped at a page boundary. `scrape.py` prints a warning when a state comes up short, and the missing school can be found in the per-type listings at `/sekolah/jenis/…`.

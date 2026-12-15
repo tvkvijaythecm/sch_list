@@ -36,6 +36,8 @@
   .search.has-value .clear { display: block; }
   .btn { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); font-weight: 500; white-space: nowrap; }
   .btn:hover { background: var(--bg); }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .btn-primary:disabled:hover { background: var(--accent); }
   a.btn { color: var(--text); text-decoration: none; }
   .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
   .btn-primary:hover { background: #1e40af; }
@@ -179,7 +181,7 @@
   .toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
   .toast.error { background: #7f1d1d; }
   .toast button { height: 32px; padding: 0 10px; border: 0; border-radius: 4px; background: rgba(255,255,255,.12); color: #fff; font-weight: 600; }
-  @media (max-width: 520px) { .form-grid { grid-template-columns: 1fr; } .btn .lbl { display: none; } }
+  @media (max-width: 520px) { .form-grid { grid-template-columns: 1fr; } .btn .lbl { display: none; } header > .btn { min-width: 44px; height: 44px; justify-content: center; } }
 
   @media (max-width: 860px) {
     header { padding: 12px 14px; }
@@ -219,11 +221,11 @@
     <button class="btn" id="changesBtn" type="button" hidden aria-label="Local changes">
       <span class="lbl">Changes</span> <span class="badge-n" id="changesN">0</span>
     </button>
-    <button class="btn" id="exportBtn" type="button" disabled>
+    <button class="btn" id="exportBtn" type="button" disabled aria-label="Export CSV">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v3h16v-3"/></svg>
       <span class="lbl">Export CSV</span>
     </button>
-    <button class="btn btn-primary" id="addBtn" type="button" disabled>
+    <button class="btn btn-primary" id="addBtn" type="button" disabled aria-label="Add school">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
       <span class="lbl">Add school</span>
     </button>
@@ -881,7 +883,6 @@
     $("facetQ").addEventListener("input", function () { S.facetQ = this.value.trim(); renderFacet(); });
     $("facetSort").onchange = function () { S.facetSort = this.value; renderFacet(); };
     $("facetToggle").onclick = function () { var c = $("aside").classList.toggle("collapsed"); this.setAttribute("aria-expanded", !c); };
-    if (matchMedia("(max-width: 860px)").matches) { $("aside").classList.add("collapsed"); $("facetToggle").setAttribute("aria-expanded", "false"); }
     $("chips").addEventListener("click", function (e) {
       if (e.target.id === "clearAll") return clearAll();
       var b = e.target.closest("[data-rm]"); if (!b) return;
@@ -928,6 +929,7 @@
     });
   }
 
+  if (matchMedia("(max-width: 860px)").matches) { $("aside").classList.add("collapsed"); $("facetToggle").setAttribute("aria-expanded", "false"); }
   skeleton();
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else setTimeout(init, 0);
 })();
